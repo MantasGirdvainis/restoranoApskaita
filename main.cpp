@@ -3,12 +3,13 @@
 #include <string>
 #include <vector>
 #include <iomanip>
+#include <cmath>
 
 using namespace std;
 
-const string RESTORANAS = "Saulėtas rytas";
 const int MAX_PORCIJU = 50;
 const int PAVADINIMO_PLOTIS = 40;
+const double PVM = 0.21;
 
 struct menuItemType {
     string menuItem;
@@ -95,15 +96,6 @@ void spausdintiPavadinima(ostream &out, string pavadinimas, int plotis) {
 void showMenu(vector<menuItemType> &menuList) {
     int n = menuList.size();
 
-    cout << endl;
-    cout << "Sveiki atvykę į restoraną „" << RESTORANAS << "“" << endl;
-    cout << endl;
-    cout << "=== PUSRYČIŲ MENIU ===" << endl;
-    cout << left << setw(4) << "Nr";
-    spausdintiPavadinima(cout, "Patiekalas", PAVADINIMO_PLOTIS);
-    cout << right << setw(6) << "Kaina" << endl;
-    cout << string(4 + PAVADINIMO_PLOTIS + 7, '-') << endl;
-
     cout << fixed << setprecision(2);
     for (int i = 0; i < n; i++) {
         cout << left << setw(4) << i + 1;
@@ -112,10 +104,7 @@ void showMenu(vector<menuItemType> &menuList) {
     }
 
     cout << endl;
-    cout << "Kaip užsakyti:" << endl;
-    cout << " - įveskite patiekalo numerį (1-" << n << "), tada porcijų skaičių (1-" << MAX_PORCIJU << ");" << endl;
-    cout << " - tą patį patiekalą galima pasirinkti kelis kartus, porcijos susumuojamos;" << endl;
-    cout << " - kai baigsite, vietoj patiekalo numerio įveskite 0." << endl;
+    cout << "Įveskite patiekalo numerį ir porcijų skaičių. Įveskite 0, kai baigsite." << endl;
 }
 
 void ivestiUzsakyma(vector<menuItemType> &menuList, vector<int> &kiekiai) {
@@ -145,10 +134,68 @@ void ivestiUzsakyma(vector<menuItemType> &menuList, vector<int> &kiekiai) {
             }
 
             kiekiai[nr - 1] = kiekiai[nr - 1] + porcijos;
-            cout << "Pridėta: " << porcijos << " x " << menuList[nr - 1].menuItem
-                 << " (iš viso šio patiekalo: " << kiekiai[nr - 1] << ")" << endl;
+            cout << "Pridėta: " << porcijos << " x " << menuList[nr - 1].menuItem << endl;
         }
     } while (nr != 0);
+}
+
+double eilutesSuma(double kaina, int kiekis) {
+    return kaina * kiekis;
+}
+
+void spausdintiSaskaita(ostream &out, vector<menuItemType> &menuList, vector<int> &kiekiai,
+                        double tarpineSuma, double mokesciai, double galutineSuma) {
+    int n = menuList.size();
+
+    out << fixed << setprecision(2);
+
+    for (int i = 0; i < n; i++) {
+        if (kiekiai[i] > 0) {
+            out << left << setw(3) << kiekiai[i];
+            spausdintiPavadinima(out, menuList[i].menuItem, PAVADINIMO_PLOTIS);
+            out << right << setw(7) << eilutesSuma(menuList[i].menuPrice, kiekiai[i]) << "€" << endl;
+        }
+    }
+
+    out << endl;
+    spausdintiPavadinima(out, "Tarpinė suma", 3 + PAVADINIMO_PLOTIS);
+    out << right << setw(7) << tarpineSuma << "€" << endl;
+    spausdintiPavadinima(out, "Mokesčiai (21%)", 3 + PAVADINIMO_PLOTIS);
+    out << right << setw(7) << mokesciai << "€" << endl;
+    spausdintiPavadinima(out, "Galutinė suma", 3 + PAVADINIMO_PLOTIS);
+    out << right << setw(7) << galutineSuma << "€" << endl;
+}
+
+void printCheck(vector<menuItemType> &menuList, vector<int> &kiekiai) {
+    int n = menuList.size();
+
+    double tarpineSuma = 0;
+    for (int i = 0; i < n; i++) {
+        tarpineSuma = tarpineSuma + eilutesSuma(menuList[i].menuPrice, kiekiai[i]);
+    }
+
+    if (tarpineSuma == 0) {
+        cout << endl;
+        cout << "Nieko neužsakėte, sąskaita nesukurta." << endl;
+        return;
+    }
+
+    double mokesciai = round(tarpineSuma * PVM * 100) / 100;
+    double galutineSuma = tarpineSuma + mokesciai;
+
+    cout << endl;
+    spausdintiSaskaita(cout, menuList, kiekiai, tarpineSuma, mokesciai, galutineSuma);
+
+    ofstream fout("receipt.txt");
+    if (!fout.is_open()) {
+        cout << "Klaida: nepavyko sukurti failo receipt.txt" << endl;
+        return;
+    }
+    spausdintiSaskaita(fout, menuList, kiekiai, tarpineSuma, mokesciai, galutineSuma);
+    fout.close();
+
+    cout << endl;
+    cout << "Sąskaita išsaugota faile receipt.txt" << endl;
 }
 
 int main() {
@@ -164,15 +211,7 @@ int main() {
 
     vector<int> kiekiai(menuList.size(), 0);
     ivestiUzsakyma(menuList, kiekiai);
-
-    cout << endl;
-    cout << "Jūsų užsakymas:" << endl;
-    int n = menuList.size();
-    for (int i = 0; i < n; i++) {
-        if (kiekiai[i] > 0) {
-            cout << kiekiai[i] << " x " << menuList[i].menuItem << endl;
-        }
-    }
+    printCheck(menuList, kiekiai);
 
     return 0;
 }
